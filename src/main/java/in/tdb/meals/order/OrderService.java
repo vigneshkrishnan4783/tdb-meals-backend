@@ -159,6 +159,28 @@ public class OrderService {
         return OrderResponse.from(order);
     }
 
+    @Transactional
+    public OrderResponse cancelOrder(Long orderId) {
+        MealOrder order = orderRepository.findDetailedById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "ORDER_NOT_FOUND",
+                        "Order " + orderId + " not found"
+                ));
+
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new BusinessRuleException(
+                    HttpStatus.CONFLICT,
+                    "ORDER_ALREADY_CANCELLED",
+                    "Order " + orderId + " is already cancelled"
+            );
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setCancelledAt(clock.instant());
+        MealOrder saved = orderRepository.save(order);
+        return OrderResponse.from(saved);
+    }
+
     @Transactional(readOnly = true)
     public PagedResponse<OrderResponse> searchOrders(
             String centreId,
