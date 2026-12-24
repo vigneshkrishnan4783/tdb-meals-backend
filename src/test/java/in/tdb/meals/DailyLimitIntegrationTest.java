@@ -205,6 +205,66 @@ class DailyLimitIntegrationTest {
                 .andExpect(status().isCreated());
     }
 
+    @Test
+    void concurrentReverseOrderedMultiItemRequestsDoNotDeadlock() throws Exception {
+        long breakfastId = createMealType("pamba", "Breakfast", "40.00", 6);
+        long thaliId = createMealType("pamba", "Veg Lunch Thali", "60.00", 6);
+
+        int threads = 12;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+
+        List<Future<Integer>> futures = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            final int index = i;
+            final long firstId = (index % 2 == 0) ? breakfastId : thaliId;
+            final long secondId = (index % 2 == 0) ? thaliId : breakfastId;
+            futures.add(pool.submit(() -> {
+                ready.countDown();
+                start.await(5, TimeUnit.SECONDS);
+                String body = """
+                        {
+                          "mealDate": "%s",
+                          "pilgrimName": "Pilgrim %d",
+                          "pilgrimPhone": "98472000%02d",
+                          "diningHall": "Main Hall",
+                          "items": [
+                            {"mealTypeId": %d, "quantity": 1},
+                            {"mealTypeId": %d, "quantity": 1}
+                          ]
+                        }
+                        """.formatted(tomorrow, index, index, firstId, secondId);
+                return mockMvc.perform(post("/api/v1/centres/pamba/orders")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus();
+            }));
+        }
+
+        assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+        start.countDown();
+
+        int created = 0;
+        int conflicts = 0;
+        for (Future<Integer> future : futures) {
+            int code = future.get(15, TimeUnit.SECONDS);
+            if (code == 201) {
+                created++;
+            } else if (code == 409) {
+                conflicts++;
+            } else {
+                throw new AssertionError("Unexpected HTTP status: " + code);
+            }
+        }
+        pool.shutdownNow();
+
+        assertThat(created).isEqualTo(6);
+        assertThat(conflicts).isEqualTo(6);
+    }
+
     private long createMealType(String centreId, String name, String price, Integer dailyLimit) throws Exception {
         String limitField = dailyLimit == null ? "" : ", \"dailyLimit\": " + dailyLimit;
         MvcResult result = mockMvc.perform(post("/api/v1/centres/" + centreId + "/meal-types")

@@ -20,7 +20,7 @@ public interface MealTypeRepository extends JpaRepository<MealType, Long> {
     List<MealType> findByCentreIdAndIdIn(String centreId, Collection<Long> ids);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT m FROM MealType m WHERE m.centreId = :centreId AND m.id IN :ids")
+    @Query("SELECT m FROM MealType m WHERE m.centreId = :centreId AND m.id IN :ids ORDER BY m.id ASC")
     List<MealType> findByCentreIdAndIdInForUpdate(
             @Param("centreId") String centreId,
             @Param("ids") Collection<Long> ids);

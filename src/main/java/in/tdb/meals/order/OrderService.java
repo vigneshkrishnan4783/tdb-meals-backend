@@ -72,7 +72,7 @@ public class OrderService {
             }
         }
 
-        List<Long> mealTypeIds = new ArrayList<>(seenMealTypeIds);
+        List<Long> mealTypeIds = seenMealTypeIds.stream().sorted().toList();
 
         Map<Long, MealType> mealTypesById = mealTypeRepository
                 .findByCentreIdAndIdInForUpdate(normalizedCentre, mealTypeIds)
