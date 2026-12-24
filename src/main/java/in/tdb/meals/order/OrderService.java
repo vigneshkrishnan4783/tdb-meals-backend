@@ -5,17 +5,24 @@ import in.tdb.meals.error.ResourceNotFoundException;
 import in.tdb.meals.meal.MealType;
 import in.tdb.meals.meal.MealTypeRepository;
 import in.tdb.meals.meal.MealTypeService;
+import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,15 +30,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderService {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final MealOrderRepository orderRepository;
+    private final OrderItemRepository orderItemRepository;
     private final MealTypeRepository mealTypeRepository;
     private final Clock clock;
 
     public OrderService(
             MealOrderRepository orderRepository,
+            OrderItemRepository orderItemRepository,
             MealTypeRepository mealTypeRepository,
             Clock clock) {
         this.orderRepository = orderRepository;
+        this.orderItemRepository = orderItemRepository;
         this.mealTypeRepository = mealTypeRepository;
         this.clock = clock;
     }
@@ -126,6 +138,76 @@ public class OrderService {
                         "Order " + orderId + " not found"
                 ));
         return OrderResponse.from(order);
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<OrderResponse> searchOrders(
+            String centreId,
+            LocalDate date,
+            OrderStatus status,
+            String phone,
+            int page,
+            int size) {
+        String normalizedCentre = MealTypeService.normalizeCentreId(centreId);
+        if (page < 0) {
+            throw new BusinessRuleException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_PAGINATION",
+                    "Page index must be 0 or greater"
+            );
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw new BusinessRuleException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_PAGINATION",
+                    "Page size must be between 1 and " + MAX_PAGE_SIZE
+            );
+        }
+
+        Specification<MealOrder> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("centreId"), normalizedCentre));
+            if (date != null) {
+                predicates.add(cb.equal(root.get("mealDate"), date));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (phone != null) {
+                String normalizedPhone = normalizePhone(phone);
+                if (!normalizedPhone.isEmpty()) {
+                    predicates.add(cb.equal(root.get("pilgrimPhone"), normalizedPhone));
+                }
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))
+        );
+
+        Page<MealOrder> orderPage = orderRepository.findAll(spec, pageable);
+        List<MealOrder> orders = orderPage.getContent();
+        if (orders.isEmpty()) {
+            return PagedResponse.of(orderPage, List.of());
+        }
+
+        List<Long> orderIds = orders.stream().map(MealOrder::getId).toList();
+        Map<Long, List<OrderItem>> itemsByOrderId = orderItemRepository
+                .findByOrderIdInOrderByIdAsc(orderIds)
+                .stream()
+                .collect(Collectors.groupingBy(item -> item.getOrder().getId()));
+
+        List<OrderResponse> responses = orders.stream()
+                .map(order -> OrderResponse.from(
+                        order,
+                        itemsByOrderId.getOrDefault(order.getId(), Collections.emptyList())
+                ))
+                .toList();
+
+        return PagedResponse.of(orderPage, responses);
     }
 
     public static String normalizePhone(String rawPhone) {
