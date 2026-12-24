@@ -1,5 +1,6 @@
 package in.tdb.meals.order;
 
+import java.time.Instant;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -11,4 +12,10 @@ public interface MealOrderRepository
 
     @Query("SELECT o FROM MealOrder o LEFT JOIN FETCH o.items WHERE o.id = :id")
     Optional<MealOrder> findDetailedById(@Param("id") Long id);
+
+    long countByCentreIdAndStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            String centreId,
+            OrderStatus status,
+            Instant startInclusive,
+            Instant endExclusive);
 }
