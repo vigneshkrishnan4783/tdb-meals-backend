@@ -7,7 +7,8 @@ public record MealTypeResponse(
         String centreId,
         String name,
         BigDecimal price,
-        boolean active
+        boolean active,
+        Integer dailyLimit
 ) {
     public static MealTypeResponse from(MealType mealType) {
         return new MealTypeResponse(
@@ -15,7 +16,8 @@ public record MealTypeResponse(
                 mealType.getCentreId(),
                 mealType.getName(),
                 mealType.getPrice(),
-                mealType.isActive()
+                mealType.isActive(),
+                mealType.getDailyLimit()
         );
     }
 }

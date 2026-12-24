@@ -36,6 +36,9 @@ public class MealType {
     @Column(name = "active", nullable = false)
     private boolean active;
 
+    @Column(name = "daily_limit")
+    private Integer dailyLimit;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -45,11 +48,12 @@ public class MealType {
     protected MealType() {
     }
 
-    public MealType(String centreId, String name, BigDecimal price, boolean active, Instant now) {
+    public MealType(String centreId, String name, BigDecimal price, boolean active, Integer dailyLimit, Instant now) {
         this.centreId = centreId;
         this.name = name;
         this.price = price;
         this.active = active;
+        this.dailyLimit = dailyLimit;
         this.createdAt = now;
         this.updatedAt = now;
     }
@@ -84,6 +88,14 @@ public class MealType {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public Integer getDailyLimit() {
+        return dailyLimit;
+    }
+
+    public void setDailyLimit(Integer dailyLimit) {
+        this.dailyLimit = dailyLimit;
     }
 
     public Instant getCreatedAt() {
