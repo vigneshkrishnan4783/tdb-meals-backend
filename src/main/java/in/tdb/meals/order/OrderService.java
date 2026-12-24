@@ -161,7 +161,7 @@ public class OrderService {
 
     @Transactional
     public OrderResponse cancelOrder(Long orderId) {
-        MealOrder order = orderRepository.findDetailedById(orderId)
+        MealOrder order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "ORDER_NOT_FOUND",
                         "Order " + orderId + " not found"
@@ -178,7 +178,8 @@ public class OrderService {
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancelledAt(clock.instant());
         MealOrder saved = orderRepository.save(order);
-        return OrderResponse.from(saved);
+        List<OrderItem> items = orderItemRepository.findByOrderIdInOrderByIdAsc(List.of(saved.getId()));
+        return OrderResponse.from(saved, items);
     }
 
     @Transactional(readOnly = true)

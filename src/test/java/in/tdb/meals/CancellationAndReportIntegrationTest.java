@@ -20,6 +20,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -212,6 +219,49 @@ class CancellationAndReportIntegrationTest {
                 .andExpect(jsonPath("$.totalQuantity").value(0))
                 .andExpect(jsonPath("$.totalAmount").value(comparesEqualTo(new BigDecimal("0.00")), BigDecimal.class))
                 .andExpect(jsonPath("$.mealTypes", hasSize(0)));
+    }
+
+    @Test
+    void concurrentCancellationAttemptsAllowOnlyOneSuccess() throws Exception {
+        long thaliId = createMealType("pamba", "Veg Lunch Thali", "60.00", 5);
+        long orderId = placeOrder("pamba", reportDate, "Arjun", "9847099999", thaliId, 1);
+
+        int threads = 5;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> futures = new ArrayList<>();
+
+        for (int i = 0; i < threads; i++) {
+            futures.add(pool.submit(() -> {
+                ready.countDown();
+                start.await(5, TimeUnit.SECONDS);
+                return mockMvc.perform(post("/api/v1/orders/" + orderId + "/cancel"))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus();
+            }));
+        }
+
+        assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+        start.countDown();
+
+        int okCount = 0;
+        int conflictCount = 0;
+        for (Future<Integer> f : futures) {
+            int status = f.get(10, TimeUnit.SECONDS);
+            if (status == 200) {
+                okCount++;
+            } else if (status == 409) {
+                conflictCount++;
+            } else {
+                throw new AssertionError("Unexpected status: " + status);
+            }
+        }
+        pool.shutdownNow();
+
+        assertThat(okCount).isEqualTo(1);
+        assertThat(conflictCount).isEqualTo(threads - 1);
     }
 
     private void setIstTime(int year, int month, int day, int hour, int minute) {
