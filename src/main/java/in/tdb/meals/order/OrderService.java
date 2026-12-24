@@ -173,8 +173,11 @@ public class OrderService {
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
-            if (phone != null && !phone.trim().isEmpty()) {
-                predicates.add(cb.equal(root.get("pilgrimPhone"), phone.trim()));
+            if (phone != null) {
+                String normalizedPhone = normalizePhone(phone);
+                if (!normalizedPhone.isEmpty()) {
+                    predicates.add(cb.equal(root.get("pilgrimPhone"), normalizedPhone));
+                }
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };

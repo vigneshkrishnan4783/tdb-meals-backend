@@ -77,6 +77,12 @@ class OrderSearchIntegrationTest {
                 .andExpect(jsonPath("$.items[1].pilgrimPhone").value("9847011111"))
                 .andExpect(jsonPath("$.items[0].centreId").value("pamba"))
                 .andExpect(jsonPath("$.items[1].centreId").value("pamba"));
+
+        // Searching with spaces/hyphens normalizes to the same stored phone
+        mockMvc.perform(get("/api/v1/centres/pamba/orders")
+                        .param("phone", "98470-11111"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
     }
 
     @Test
