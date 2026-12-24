@@ -36,7 +36,11 @@ public record OrderResponse(
     }
 
     public static OrderResponse from(MealOrder order) {
-        List<OrderItemResponse> itemResponses = order.getItems().stream()
+        return from(order, order.getItems());
+    }
+
+    public static OrderResponse from(MealOrder order, List<OrderItem> items) {
+        List<OrderItemResponse> itemResponses = items.stream()
                 .map(OrderItemResponse::from)
                 .toList();
         return new OrderResponse(
