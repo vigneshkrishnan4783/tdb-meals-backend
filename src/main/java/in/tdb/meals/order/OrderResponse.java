@@ -15,6 +15,7 @@ public record OrderResponse(
         OrderStatus status,
         BigDecimal totalAmount,
         Instant createdAt,
+        Instant cancelledAt,
         List<OrderItemResponse> items
 ) {
     public record OrderItemResponse(
@@ -53,6 +54,7 @@ public record OrderResponse(
                 order.getStatus(),
                 order.getTotalAmount(),
                 order.getCreatedAt(),
+                order.getCancelledAt(),
                 itemResponses
         );
     }

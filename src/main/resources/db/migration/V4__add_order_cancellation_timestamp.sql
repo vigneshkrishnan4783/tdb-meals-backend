@@ -1,0 +1,2 @@
+ALTER TABLE orders
+    ADD COLUMN cancelled_at TIMESTAMP(6) WITH TIME ZONE;
