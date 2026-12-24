@@ -37,7 +37,7 @@ public class MealTypeService {
         BigDecimal normalizedPrice = request.price().setScale(2, RoundingMode.HALF_UP);
         boolean isActive = request.active() == null || request.active();
         MealType saved = mealTypeRepository.save(
-                new MealType(normalizedCentre, trimmedName, normalizedPrice, isActive, clock.instant())
+                new MealType(normalizedCentre, trimmedName, normalizedPrice, isActive, request.dailyLimit(), clock.instant())
         );
         return MealTypeResponse.from(saved);
     }
@@ -97,6 +97,12 @@ public class MealTypeService {
 
         if (request.active() != null) {
             mealType.setActive(request.active());
+        }
+
+        if (Boolean.TRUE.equals(request.clearDailyLimit())) {
+            mealType.setDailyLimit(null);
+        } else if (request.dailyLimit() != null) {
+            mealType.setDailyLimit(request.dailyLimit());
         }
 
         mealType.setUpdatedAt(clock.instant());

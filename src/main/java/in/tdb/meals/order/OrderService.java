@@ -72,9 +72,10 @@ public class OrderService {
             }
         }
 
-        List<Long> mealTypeIds = new ArrayList<>(seenMealTypeIds);
+        List<Long> mealTypeIds = seenMealTypeIds.stream().sorted().toList();
 
-        Map<Long, MealType> mealTypesById = mealTypeRepository.findByCentreIdAndIdIn(normalizedCentre, mealTypeIds)
+        Map<Long, MealType> mealTypesById = mealTypeRepository
+                .findByCentreIdAndIdInForUpdate(normalizedCentre, mealTypeIds)
                 .stream()
                 .collect(Collectors.toMap(MealType::getId, Function.identity()));
 
@@ -95,6 +96,24 @@ public class OrderService {
                         "INACTIVE_MEAL_TYPE",
                         "Meal type '" + mealType.getName() + "' is inactive and cannot be ordered"
                 );
+            }
+
+            if (mealType.getDailyLimit() != null) {
+                long alreadyBooked = orderItemRepository.sumQuantityByMealTypeAndDateAndStatus(
+                        mealType.getId(),
+                        request.mealDate(),
+                        OrderStatus.CONFIRMED
+                );
+                long remaining = mealType.getDailyLimit() - alreadyBooked;
+                if (itemRequest.quantity() > remaining) {
+                    throw new BusinessRuleException(
+                            HttpStatus.CONFLICT,
+                            "DAILY_LIMIT_EXCEEDED",
+                            "Daily limit of " + mealType.getDailyLimit() + " exceeded for '"
+                                    + mealType.getName() + "' on " + request.mealDate()
+                                    + " (remaining: " + Math.max(remaining, 0) + ")"
+                    );
+                }
             }
 
             BigDecimal unitPrice = mealType.getPrice().setScale(2, RoundingMode.HALF_UP);
