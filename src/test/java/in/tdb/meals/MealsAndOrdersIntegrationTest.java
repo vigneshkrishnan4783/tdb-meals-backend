@@ -189,6 +189,28 @@ class MealsAndOrdersIntegrationTest {
                 .andExpect(jsonPath("$.code").value("MEAL_TYPE_NOT_FOUND"));
     }
 
+    @Test
+    void duplicateMealTypeInSameOrderIsRejected() throws Exception {
+        long thaliId = createMealType("pamba", "Veg Lunch Thali", "60.00", true);
+
+        mockMvc.perform(post("/api/v1/centres/pamba/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "mealDate": "%s",
+                                  "pilgrimName": "Kiran",
+                                  "pilgrimPhone": "9847022222",
+                                  "diningHall": "Hall B",
+                                  "items": [
+                                    {"mealTypeId": %d, "quantity": 1},
+                                    {"mealTypeId": %d, "quantity": 2}
+                                  ]
+                                }
+                                """.formatted(tomorrow, thaliId, thaliId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_MEAL_TYPE_IN_ORDER"));
+    }
+
     private long createMealType(String centreId, String name, String price, boolean active) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/centres/" + centreId + "/meal-types")
                         .contentType(MediaType.APPLICATION_JSON)

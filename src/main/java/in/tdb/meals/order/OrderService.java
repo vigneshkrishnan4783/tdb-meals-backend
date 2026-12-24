@@ -10,8 +10,10 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -46,10 +48,19 @@ public class OrderService {
             );
         }
 
-        List<Long> mealTypeIds = request.items().stream()
-                .map(CreateOrderRequest.OrderItemRequest::mealTypeId)
-                .distinct()
-                .toList();
+        Set<Long> seenMealTypeIds = new HashSet<>();
+        for (CreateOrderRequest.OrderItemRequest itemRequest : request.items()) {
+            if (!seenMealTypeIds.add(itemRequest.mealTypeId())) {
+                throw new BusinessRuleException(
+                        HttpStatus.BAD_REQUEST,
+                        "DUPLICATE_MEAL_TYPE_IN_ORDER",
+                        "Duplicate mealTypeId " + itemRequest.mealTypeId()
+                                + " in order items; combine quantities into a single line item"
+                );
+            }
+        }
+
+        List<Long> mealTypeIds = new ArrayList<>(seenMealTypeIds);
 
         Map<Long, MealType> mealTypesById = mealTypeRepository.findByCentreIdAndIdIn(normalizedCentre, mealTypeIds)
                 .stream()
