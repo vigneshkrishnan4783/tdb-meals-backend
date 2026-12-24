@@ -1,0 +1,18 @@
+package in.tdb.meals.meal;
+
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+
+public record UpdateMealTypeRequest(
+        @Size(max = 120, message = "Meal name must be at most 120 characters")
+        String name,
+
+        @DecimalMin(value = "0.01", message = "Price must be at least 0.01")
+        @Digits(integer = 10, fraction = 2, message = "Price must have at most 2 decimal places")
+        BigDecimal price,
+
+        Boolean active
+) {
+}
